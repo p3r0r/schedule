@@ -1,4 +1,4 @@
-package com.defu3.raspisanie.core;
+package com.defu3.teachers.core;
 
 import org.w3c.dom.Document;
 import org.w3c.dom.Element;
@@ -41,6 +41,35 @@ final class DocxParser {
         if (!columns.equals(rows)) out.add(normalize(columns, false));
         if (!joined.equals(rows) && !joined.equals(columns)) out.add(normalize(joined, true));
         return out;
+    }
+
+    // Строки всех таблиц документа: каждая строка — массив ячеек, пустые сохраняются,
+    // чтобы колонки «Группа | № пары | Дисциплина | Преподаватель | Кабинет» не съезжали.
+    static List<String[]> tableRows(byte[] bytes) {
+        Document doc = parseXml(readDocumentXml(bytes));
+        NodeList bodyNodes = doc.getElementsByTagNameNS(WORD_NS, "body");
+        if (bodyNodes.getLength() == 0) throw new IllegalArgumentException("В DOCX нет основного содержимого");
+        Element body = (Element) bodyNodes.item(0);
+        List<String[]> rows = new ArrayList<String[]>();
+        collectTableRows(body, rows);
+        return rows;
+    }
+
+    private static void collectTableRows(Element parent, List<String[]> out) {
+        for (Node child = parent.getFirstChild(); child != null; child = child.getNextSibling()) {
+            if (!(child instanceof Element)) continue;
+            Element element = (Element) child;
+            if ("tbl".equals(element.getLocalName())) {
+                for (Element row : directChildren(element, "tr")) {
+                    List<Element> cells = directChildren(row, "tc");
+                    String[] values = new String[cells.size()];
+                    for (int i = 0; i < values.length; i++) values[i] = cellText(cells.get(i));
+                    out.add(values);
+                }
+            } else {
+                collectTableRows(element, out);
+            }
+        }
     }
 
     private static byte[] readDocumentXml(byte[] bytes) {

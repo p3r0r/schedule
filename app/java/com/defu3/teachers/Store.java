@@ -1,4 +1,4 @@
-package com.defu3.raspisanie;
+package com.defu3.teachers;
 
 import android.content.Context;
 import android.content.SharedPreferences;
@@ -11,24 +11,63 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Set;
 
-// Сохраняю настройки между запусками: группу, уведомления, список групп и
-// уже "виденные" даты (чтобы не рассылать уведомления за старьё). Всё это
-// обычные строки в SharedPreferences — надёжнее, чем свой файл.
+// Сохраняю настройки между запусками: режим, выбранных преподавателя/группу, уведомления,
+// списки преподавателей и групп, а также "виденные" даты (чтобы не слать уведомления за старьё).
 
 public final class Store {
     private final SharedPreferences prefs;
 
     public Store(Context context) {
         prefs = context.getApplicationContext()
-                .getSharedPreferences("raspisanie", Context.MODE_PRIVATE);
+                .getSharedPreferences("teachers_schedule", Context.MODE_PRIVATE);
+        // Миграция со старой версии: там в ключах group/groups хранился преподаватель.
+        if (!prefs.contains("teacher") && prefs.contains("group")) {
+            prefs.edit().putString("teacher", prefs.getString("group", "")).apply();
+        }
+        if (!prefs.contains("teachers") && prefs.contains("groups")) {
+            prefs.edit().putString("teachers", prefs.getString("groups", "[]")).apply();
+        }
     }
 
-    public String group() {
-        return prefs.getString("group", "");
+    // Режим приложения: true — для преподавателей, false — для студентов.
+    public boolean teacherMode() {
+        return prefs.getBoolean("teacher_mode", true);
     }
 
-    public void setGroup(String group) {
-        prefs.edit().putString("group", group == null ? "" : group).apply();
+    public void setTeacherMode(boolean on) {
+        prefs.edit().putBoolean("teacher_mode", on).apply();
+    }
+
+    public String teacher() {
+        return prefs.getString("teacher", "");
+    }
+
+    public void setTeacher(String teacher) {
+        prefs.edit().putString("teacher", teacher == null ? "" : teacher).apply();
+    }
+
+    public List<String> teachers() {
+        return list("teachers");
+    }
+
+    public void setTeachers(List<String> teachers) {
+        put("teachers", teachers);
+    }
+
+    public String studentGroup() {
+        return prefs.getString("student_group", "");
+    }
+
+    public void setStudentGroup(String group) {
+        prefs.edit().putString("student_group", group == null ? "" : group).apply();
+    }
+
+    public List<String> studentGroups() {
+        return list("student_groups");
+    }
+
+    public void setStudentGroups(List<String> groups) {
+        put("student_groups", groups);
     }
 
     // Цвет акцента: green/cyan/blue/violet/pink/amber.
@@ -57,14 +96,6 @@ public final class Store {
 
     public void setNotify(boolean on) {
         prefs.edit().putBoolean("notify", on).apply();
-    }
-
-    public List<String> groups() {
-        return list("groups");
-    }
-
-    public void setGroups(List<String> groups) {
-        put("groups", groups);
     }
 
     public Set<String> seen() {

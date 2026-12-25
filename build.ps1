@@ -1,4 +1,4 @@
-# Сборка Raspisanie.apk ручным тулчейном (aapt2 + javac + d8 + apksigner).
+# Сборка TeachersSchedule.apk ручным тулчейном (aapt2 + javac + d8 + apksigner).
 # Android-инструменты не любят не-ASCII пути, поэтому исходники копирую в ASCII-папку.
 $ErrorActionPreference = 'Stop'
 
@@ -9,7 +9,7 @@ $sdk    = Join-Path $tools 'sdk'
 $bt     = Join-Path $sdk 'build-tools\34.0.0'
 $plat   = Join-Path $sdk 'platforms\android-34\android.jar'
 
-$work = 'C:\Users\defu3\AppData\Local\Temp\opencode\raspisanie-build'
+$work = 'C:\Users\defu3\AppData\Local\Temp\opencode\teachers-build'
 if (Test-Path $work) { Remove-Item -Recurse -Force $work }
 New-Item -ItemType Directory -Force -Path $work | Out-Null
 $app = Join-Path $work 'app'
@@ -110,12 +110,12 @@ Write-Host '6/7 aligning...'
 if ($LASTEXITCODE -ne 0) { throw 'zipalign failed' }
 
 Write-Host '7/7 signing...'
-$ks = Join-Path $tools 'raspisanie-debug.keystore'
+$ks = Join-Path $tools 'teachers-debug.keystore'
 if (-not (Test-Path $ks)) {
-    & "$jdk\bin\keytool.exe" -genkeypair -keystore $ks -storepass android -alias raspisanie `
-        -keypass android -dname 'CN=Raspisanie Debug,O=Raspisanie,C=US' -keyalg RSA -keysize 2048 -validity 10000
+    & "$jdk\bin\keytool.exe" -genkeypair -keystore $ks -storepass android -alias teachers `
+        -keypass android -dname 'CN=Teachers Schedule Debug,O=Teachers Schedule,C=US' -keyalg RSA -keysize 2048 -validity 10000
 }
-$signed = Join-Path $work 'Raspisanie.apk'
+$signed = Join-Path $work 'TeachersSchedule.apk'
 & "$bt\apksigner.bat" sign --ks $ks --ks-pass pass:android --key-pass pass:android --out $signed "$build\aligned.apk"
 if ($LASTEXITCODE -ne 0) { throw 'apksigner failed' }
 & "$bt\apksigner.bat" verify "$signed"
@@ -123,10 +123,10 @@ if ($LASTEXITCODE -ne 0) { throw 'apk verification failed' }
 
 $dist = Join-Path (Split-Path $outDir -Parent) 'dist'
 if (-not (Test-Path $dist)) { New-Item -ItemType Directory -Force -Path $dist | Out-Null }
-Copy-Item $signed (Join-Path $outDir 'Raspisanie.apk') -Force
-Copy-Item $signed (Join-Path $dist 'Raspisanie.apk') -Force
-Copy-Item $signed (Join-Path (Split-Path $outDir -Parent) 'Raspisanie.apk') -Force
+Copy-Item $signed (Join-Path $outDir 'TeachersSchedule.apk') -Force
+Copy-Item $signed (Join-Path $dist 'TeachersSchedule.apk') -Force
+Copy-Item $signed (Join-Path (Split-Path $outDir -Parent) 'TeachersSchedule.apk') -Force
 
 Write-Host ''
 Write-Host 'APK ready:'
-Get-Item (Join-Path $outDir 'Raspisanie.apk') | Select-Object Name, Length
+Get-Item (Join-Path $outDir 'TeachersSchedule.apk') | Select-Object Name, Length

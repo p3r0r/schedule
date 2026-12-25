@@ -1,4 +1,4 @@
-package com.defu3.raspisanie.core;
+package com.defu3.teachers.core;
 
 import java.time.LocalDate;
 import java.time.ZoneId;

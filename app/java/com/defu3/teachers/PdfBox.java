@@ -1,4 +1,4 @@
-package com.defu3.raspisanie;
+package com.defu3.teachers;
 
 import android.content.Context;
 

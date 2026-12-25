@@ -1,4 +1,4 @@
-package com.defu3.raspisanie;
+package com.defu3.teachers;
 
 import android.animation.TimeInterpolator;
 import android.content.Context;

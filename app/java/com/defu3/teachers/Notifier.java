@@ -1,4 +1,4 @@
-package com.defu3.raspisanie;
+package com.defu3.teachers;
 
 import android.app.Notification;
 import android.app.NotificationChannel;
@@ -11,7 +11,7 @@ import android.content.Context;
 import android.content.Intent;
 import android.os.Build;
 
-import com.defu3.raspisanie.core.DateParser;
+import com.defu3.teachers.core.DateParser;
 
 import java.time.LocalDate;
 

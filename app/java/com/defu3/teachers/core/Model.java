@@ -1,4 +1,4 @@
-package com.defu3.raspisanie.core;
+package com.defu3.teachers.core;
 
 import java.time.LocalDate;
 import java.util.ArrayList;
@@ -39,5 +39,20 @@ public final class Model {
         public String group;
         public boolean talks; // были ли в этот день "Разговоры о важном"
         public final List<Lesson> lessons = new ArrayList<Lesson>();
+    }
+
+    // Пара в расписании преподавателя: номер, предмет, кабинет и группы, с которыми он работает.
+    public static class TeacherLesson {
+        public final int number;
+        public final String subject;
+        public final String room;
+        public final String groups;
+
+        public TeacherLesson(int number, String subject, String room, String groups) {
+            this.number = number;
+            this.subject = subject == null ? "" : subject;
+            this.room = room == null ? "" : room;
+            this.groups = groups == null ? "" : groups;
+        }
     }
 }

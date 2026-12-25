@@ -1,4 +1,4 @@
-package com.defu3.raspisanie;
+package com.defu3.teachers;
 
 import android.Manifest;
 import android.animation.ValueAnimator;
@@ -37,9 +37,11 @@ import android.widget.Switch;
 import android.widget.TextView;
 import android.widget.Toast;
 
-import com.defu3.raspisanie.core.DateParser;
-import com.defu3.raspisanie.core.Model;
-import com.defu3.raspisanie.core.PdfParser;
+import com.defu3.teachers.core.DateParser;
+import com.defu3.teachers.core.GroupMatcher;
+import com.defu3.teachers.core.Model;
+import com.defu3.teachers.core.PdfParser;
+import com.defu3.teachers.core.TeacherParser;
 
 import java.io.File;
 import java.io.FileOutputStream;
@@ -66,6 +68,7 @@ public class MainActivity extends Activity {
 
     private Store store;
     private Repo repo;
+    private boolean teacherMode; // true — преподы, false — студенты (группы); переключается тапом по заголовку
 
     private LinearLayout body;   // контент, пересобираю под каждую вкладку
     private Ui.BlurPanel header; // плавающая матовая шапка (размывает контент под собой)
@@ -82,6 +85,9 @@ public class MainActivity extends Activity {
     private boolean navDragging;     // палец зажат на док-панели и ездит по вкладкам
     private ValueAnimator navPillAnim; // текущая анимация «стекания» пилюли на вкладку
     private TextView gear;
+    private TextView headerTitle; // заголовок шапки: заодно кнопка переключения «преподаватели ↔ студенты»
+    private TextView headerHint;  // подсказка под заголовком, как сменить режим
+    private LinearLayout headerSwitch; // заголовок + подсказка: единая кликабельная область
 
     private int tab;             // 0 расписание, 1 звонки, 2 настройки
     private boolean groupMode;   // показываем выбор группы
@@ -112,12 +118,40 @@ public class MainActivity extends Activity {
         }
     };
 
+    // Кого сейчас ищем в расписании: преподавателя или студенческую группу.
+    private String selectedPerson() {
+        return teacherMode ? store.teacher() : store.studentGroup();
+    }
+
+    // Переключение режима по тапу на заголовок шапки.
+    private void switchMode() {
+        teacherMode = !teacherMode;
+        store.setTeacherMode(teacherMode);
+        tab = 0;
+        groupMode = false;
+        result = null;
+        selected = null;
+        dates = new ArrayList<LocalDate>();
+        datesLoaded = false;
+        shownTab = -1;
+        if (headerTitle != null) {
+            headerTitle.setText(teacherMode ? "Teachers'" : "Students'");
+            if (headerHint != null) {
+                headerHint.setText(teacherMode ? "Нажми, чтобы сменить на ученика"
+                        : "Нажми, чтобы сменить на преподавателя");
+            }
+        }
+        showScreen();
+        loadDates(false);
+    }
+
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         PdfBox.init(this);
         Notifier.channel(this);
         store = new Store(this);
+        teacherMode = store.teacherMode();
         Ui.applyTheme(store.baseTheme(), store.theme());
         repo = new Repo(store);
 
@@ -127,7 +161,7 @@ public class MainActivity extends Activity {
         applyBars();
         setContentView(buildRoot());
         showScreen();
-        if (!store.group().isEmpty()) {
+        if (!selectedPerson().isEmpty()) {
             loadDates(false);
             maybeAskNotifications();
         }
@@ -139,9 +173,10 @@ public class MainActivity extends Activity {
         setIntent(intent);
         if (intent != null) {
             pendingDate = intent.getStringExtra("date");
-            if (pendingDate != null && !store.group().isEmpty()) {
+            if (pendingDate != null && !selectedPerson().isEmpty()) {
                 tab = 0;
                 groupMode = false;
+                selected = null; // чтобы дата из уведомления применилась, даже если приложение уже открыто
                 loadDates(false);
             }
         }
@@ -150,7 +185,7 @@ public class MainActivity extends Activity {
     @Override
     protected void onResume() {
         super.onResume();
-        if (!store.group().isEmpty() && store.notifyEnabled() && notificationsGranted()) {
+        if (!selectedPerson().isEmpty() && store.notifyEnabled() && notificationsGranted()) {
             Notifier.schedule(this, true);
         }
     }
@@ -173,11 +208,25 @@ public class MainActivity extends Activity {
         // шапка — матовая панель: размывает контент, уходящий под неё при прокрутке
         header = Ui.blurPanel(this, 26);
         header.setPadding(Ui.dpi(this, 18), Ui.dpi(this, 9), Ui.dpi(this, 9), Ui.dpi(this, 9));
-        TextView title = Ui.text(this, "Расписание ДТК", 17, Ui.TEXT, true);
+        headerTitle = Ui.text(this, teacherMode ? "Teachers'" : "Students'", 17, Ui.TEXT, true);
+        headerHint = Ui.text(this, teacherMode ? "Нажми, чтобы сменить на ученика"
+                : "Нажми, чтобы сменить на преподавателя", 10.5f, Ui.MUTED);
+        headerHint.setPadding(0, Ui.dpi(this, 1), 0, 0);
+        headerSwitch = new LinearLayout(this);
+        headerSwitch.setOrientation(LinearLayout.VERTICAL);
+        headerSwitch.addView(headerTitle);
+        headerSwitch.addView(headerHint);
+        headerSwitch.setContentDescription("Переключить режим");
         FrameLayout.LayoutParams titleLp = new FrameLayout.LayoutParams(
                 FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.WRAP_CONTENT, Gravity.CENTER_VERTICAL);
         titleLp.rightMargin = Ui.dpi(this, 46);
-        header.addView(title, titleLp);
+        headerSwitch.setOnClickListener(new View.OnClickListener() {
+            public void onClick(View v) {
+                switchMode();
+            }
+        });
+        Ui.pressable(headerSwitch);
+        header.addView(headerSwitch, titleLp);
         gear = Ui.text(this, "⚙", 19, Ui.TEXT, true);
         gear.setTypeface(android.graphics.Typeface.DEFAULT_BOLD); // в Inter нет символа шестерёнки
         gear.setGravity(Gravity.CENTER);
@@ -225,13 +274,13 @@ public class MainActivity extends Activity {
         // нижнее меню — плавающая матовая «док-панель»: иконки + подписи,
         // а под активной вкладкой ездит акцентная пилюля. Панель можно зажать и, не отпуская,
         // водить пальцем по вкладкам (как в Telegram) — подсветка следует за пальцем.
-        nav = Ui.blurPanel(this, 26);
+        nav = Ui.blurPanel(this, 999); // полностью скруглённая капсула — как у активной пилюли
         nav.setSource(scroller); // под доком — тот же размываемый контент
         FrameLayout inner = new FrameLayout(this);
         int np = Ui.dpi(this, 6);
         inner.setPadding(np, np, np, np);
         navPill = new View(this);
-        navPill.setBackground(Ui.accentGlass(this, 28)); // акцентная капсула под активной вкладкой
+        navPill.setBackground(Ui.accentGlass(this, 999)); // та же капсульная форма, что и у дока
         inner.addView(navPill, new FrameLayout.LayoutParams(0, FrameLayout.LayoutParams.MATCH_PARENT));
         navRow = new LinearLayout(this);
         navRow.setOrientation(LinearLayout.HORIZONTAL);
@@ -499,7 +548,7 @@ public class MainActivity extends Activity {
 
         body.removeAllViews();
         introPending = true; // карточки, созданные во время отрисовки, получат каскадное появление
-        if (store.group().isEmpty() || groupMode) {
+        if (selectedPerson().isEmpty() || groupMode) {
             nav.setVisibility(View.GONE);
             gear.setVisibility(View.GONE);
             renderOnboarding();
@@ -522,16 +571,17 @@ public class MainActivity extends Activity {
 
     private void renderOnboarding() {
         Ui.gap(body, this, 12);
-        body.addView(Ui.text(this, "ДТК · РАСПИСАНИЕ", 11, Ui.MUTED, true));
-        TextView h = Ui.text(this, "Выбери группу", 30, Ui.TEXT, true);
+        body.addView(Ui.text(this, teacherMode ? "ДТК · ПРЕПОДАВАТЕЛИ" : "ДТК · РАСПИСАНИЕ", 11, Ui.MUTED, true));
+        TextView h = Ui.text(this, teacherMode ? "Выбери преподавателя" : "Выбери группу", 30, Ui.TEXT, true);
         h.setPadding(0, Ui.dpi(this, 6), 0, Ui.dpi(this, 8));
         body.addView(h);
-        body.addView(Ui.text(this, "Все пары, звонки и уведомления о новом расписании.", 13, Ui.MUTED));
+        body.addView(Ui.text(this, teacherMode ? "Пары, кабинеты и группы на каждый учебный день."
+                : "Все пары, звонки и уведомления о новом расписании.", 13, Ui.MUTED));
 
         Ui.gap(body, this, 16);
 
         final EditText search = new EditText(this);
-        search.setHint("Начни вводить: КСК-4, 22.1…");
+        search.setHint(teacherMode ? "Начни вводить: Семенова, Варданян…" : "Начни вводить: КСК-4, 22.1…");
         search.setHintTextColor(Ui.MUTED);
         search.setTextColor(Ui.TEXT);
         search.setTypeface(Ui.fontRegular(this));
@@ -542,7 +592,7 @@ public class MainActivity extends Activity {
 
         Ui.gap(body, this, 12);
 
-        final TextView hint = Ui.text(this, "Загружаю список групп…", 12, Ui.MUTED);
+        final TextView hint = Ui.text(this, teacherMode ? "Загружаю список преподавателей…" : "Загружаю список групп…", 12, Ui.MUTED);
         body.addView(hint);
 
         final LinearLayout list = new LinearLayout(this);
@@ -551,14 +601,16 @@ public class MainActivity extends Activity {
 
         final Runnable fill = new Runnable() {
             public void run() {
-                String q = search.getText().toString().trim().toLowerCase();
+                String q = search.getText().toString().trim().toLowerCase(java.util.Locale.ROOT).replace('ё', 'е');
                 list.removeAllViews();
-                for (String group : groups) {
-                    if (!q.isEmpty() && !group.toLowerCase().contains(q)) continue;
-                    list.addView(groupButton(group));
+                for (String item : groups) {
+                    if (!q.isEmpty() && (teacherMode ? !matchesTeacher(item, q)
+                            : !item.toLowerCase(java.util.Locale.ROOT).contains(q))) continue;
+                    list.addView(groupButton(item));
                 }
-                if (groups.isEmpty()) hint.setText("Загружаю список групп…");
-                else if (list.getChildCount() == 0) hint.setText("Ничего не нашлось. Проверь название.");
+                if (groups.isEmpty()) hint.setText(teacherMode ? "Загружаю список преподавателей…" : "Загружаю список групп…");
+                else if (list.getChildCount() == 0) hint.setText(teacherMode
+                        ? "Ничего не нашлось. Проверь фамилию." : "Ничего не нашлось. Проверь название.");
                 else hint.setText("Найдено: " + list.getChildCount());
             }
         };
@@ -570,6 +622,19 @@ public class MainActivity extends Activity {
         });
 
         loadGroups(list, hint);
+    }
+
+    // Поиск по ФИО: подстрока («Семенова», «семенова ен»), слитная запись без пробелов/точек,
+    // а при опечатке — небольшое расстояние Левенштейна до фамилии.
+    private static boolean matchesTeacher(String teacher, String q) {
+        String t = teacher.toLowerCase(java.util.Locale.ROOT).replace('ё', 'е');
+        if (t.contains(q)) return true;
+        String compactT = t.replaceAll("[\\s.]+", "");
+        String compactQ = q.replaceAll("[\\s.]+", "");
+        if (compactQ.isEmpty() || compactT.contains(compactQ)) return true;
+        if (compactQ.length() < 4) return false;
+        String surname = t.split(" ")[0];
+        return GroupMatcher.levenshtein(compactQ, surname) <= (compactQ.length() >= 6 ? 2 : 1);
     }
 
     private View groupButton(final String group) {
@@ -592,11 +657,13 @@ public class MainActivity extends Activity {
         exec.execute(new Runnable() {
             public void run() {
                 try {
-                    final List<String> loaded = repo.groups();
+                    final List<String> loaded = teacherMode ? repo.groups() : repo.studentGroups();
                     post(new Runnable() {
                         public void run() {
                             groups = loaded;
-                            hint.setText(groups.isEmpty() ? "Список групп пуст. Проверь интернет и обнови."
+                            hint.setText(groups.isEmpty() ? (teacherMode
+                                    ? "Список преподавателей пуст. Проверь интернет и обнови."
+                                    : "Список групп пуст. Проверь интернет и обнови.")
                                     : "Найдено: " + groups.size());
                             list.removeAllViews();
                             for (String group : groups) list.addView(groupButton(group));
@@ -615,7 +682,8 @@ public class MainActivity extends Activity {
     }
 
     private void selectGroup(final String group) {
-        store.setGroup(group);
+        if (teacherMode) store.setTeacher(group);
+        else store.setStudentGroup(group);
         groupMode = false;
         tab = 0;
         result = null;
@@ -649,8 +717,8 @@ public class MainActivity extends Activity {
         LinearLayout groupRow = glassRow();
         LinearLayout info = new LinearLayout(this);
         info.setOrientation(LinearLayout.VERTICAL);
-        info.addView(Ui.text(this, "МОЯ ГРУППА", 10, Ui.MUTED, true));
-        info.addView(Ui.text(this, store.group(), 21, Ui.TEXT, true));
+        info.addView(Ui.text(this, teacherMode ? "МОЙ ПРЕПОДАВАТЕЛЬ" : "МОЯ ГРУППА", 10, Ui.MUTED, true));
+        info.addView(Ui.text(this, selectedPerson(), 21, Ui.TEXT, true));
         groupRow.addView(info, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1));
         groupRow.addView(Ui.button(this, "Сменить", Ui.TEXT, new View.OnClickListener() {
             public void onClick(View v) {
@@ -707,7 +775,8 @@ public class MainActivity extends Activity {
         } else if (!result.ok) {
             renderError(result.message);
         } else {
-            renderSchedule(result.day);
+            if (teacherMode) renderTeacherSchedule(result);
+            else renderStudentSchedule(result.day);
         }
     }
 
@@ -732,6 +801,7 @@ public class MainActivity extends Activity {
         LinearLayout strip = new LinearLayout(this);
         strip.setOrientation(LinearLayout.HORIZONTAL);
         strip.setPadding(0, 0, Ui.dpi(this, 4), 0);
+        final View[] selectedChip = new View[1];
 
         for (final LocalDate date : dates) {
             boolean isSelected = date.equals(selected);
@@ -748,12 +818,21 @@ public class MainActivity extends Activity {
                 }
             });
             Ui.pressable(glassChip);
+            if (isSelected) selectedChip[0] = glassChip;
             LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
                     LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT);
             lp.setMargins(0, 0, Ui.dpi(this, 8), 0);
             strip.addView(glassChip, lp);
         }
         scroll.addView(strip);
+        // выбранная дата может быть далеко в ленте — прокручиваю к ней, чтобы активный чип был виден
+        scroll.post(new Runnable() {
+            public void run() {
+                if (selectedChip[0] != null) {
+                    scroll.scrollTo(Math.max(0, selectedChip[0].getLeft() - Ui.dpi(MainActivity.this, 24)), 0);
+                }
+            }
+        });
         return scroll;
     }
 
@@ -783,8 +862,47 @@ public class MainActivity extends Activity {
         if (introPending) Ui.popIn(v, Math.min(order, 8) * 45);
     }
 
-    private void renderSchedule(Model.Day day) {
+    private void renderTeacherSchedule(Repo.Result r) {
         int order = 0;
+        int count = 0;
+        for (Model.TeacherLesson lesson : r.lessons) {
+            String subject = lesson.subject == null ? "" : lesson.subject;
+            boolean window = subject.isEmpty();
+            if (!window) count++;
+            String low = subject.toLowerCase(java.util.Locale.ROOT);
+            String time = low.contains("разговоры о важном") ? TALKS_TIME : pairTime(lesson.number, selected);
+
+            // Вторая строка карточки: кабинет и группы, у которых преподаватель ведёт пару.
+            StringBuilder detail = new StringBuilder();
+            if (!lesson.room.isEmpty()) detail.append(TeacherParser.roomLabel(lesson.room));
+            if (!lesson.groups.isEmpty()) {
+                if (detail.length() > 0) detail.append(" · ");
+                detail.append("гр. ").append(lesson.groups);
+            }
+
+            View card = lessonCard(lesson.number, time, subject, detail.toString(), window);
+            body.addView(card);
+            intro(card, order++);
+            Ui.gap(body, this, 10);
+        }
+        if (r.lessons.isEmpty()) {
+            body.addView(Ui.text(this, "В этот день пар нет.", 13, Ui.MUTED));
+        } else {
+            body.addView(Ui.text(this, count == 0 ? "Нет пар" : count + " " + plural(count), 12, Ui.MUTED));
+        }
+
+        Ui.gap(body, this, 6);
+        View original = Ui.button(this, "Открыть оригинал", Ui.TEXT, new View.OnClickListener() {
+            public void onClick(View v) { openOriginal(); }
+        });
+        body.addView(original);
+        intro(original, order++);
+    }
+
+    // Студенческий режим: расписание выбранной группы (как в отдельном приложении Schedule).
+    private void renderStudentSchedule(Model.Day day) {
+        int order = 0;
+        int count = 0;
         if (day.talks) {
             FrameLayout talks = Ui.glassCard(this, 18, 0);
             LinearLayout talksRow = Ui.row(this);
@@ -800,8 +918,6 @@ public class MainActivity extends Activity {
             intro(talks, order++);
             Ui.gap(body, this, 10);
         }
-
-        int count = 0;
         for (Model.Lesson lesson : day.lessons) {
             String subject = PdfParser.subject(lesson);
             String teacher = PdfParser.teacher(lesson);
@@ -817,7 +933,6 @@ public class MainActivity extends Activity {
         } else {
             body.addView(Ui.text(this, count == 0 ? "Нет пар" : count + " " + plural(count), 12, Ui.MUTED));
         }
-
         Ui.gap(body, this, 6);
         View original = Ui.button(this, "Открыть оригинал", Ui.TEXT, new View.OnClickListener() {
             public void onClick(View v) { openOriginal(); }
@@ -975,10 +1090,12 @@ public class MainActivity extends Activity {
     }
 
     private void loadSchedule(final LocalDate date) {
-        if (date == null || store.group().isEmpty()) return;
+        if (date == null || selectedPerson().isEmpty()) return;
+        final String person = selectedPerson();
+        final boolean asTeacher = teacherMode;
         exec.execute(new Runnable() {
             public void run() {
-                final Repo.Result r = repo.schedule(date, store.group());
+                final Repo.Result r = asTeacher ? repo.schedule(date, person) : repo.studentSchedule(date, person);
                 post(new Runnable() {
                     public void run() {
                         result = r;
@@ -1309,8 +1426,8 @@ public class MainActivity extends Activity {
         LinearLayout groupRow = glassRow();
         LinearLayout info = new LinearLayout(this);
         info.setOrientation(LinearLayout.VERTICAL);
-        info.addView(Ui.text(this, "ГРУППА", 10, Ui.MUTED, true));
-        info.addView(Ui.text(this, store.group(), 18, Ui.TEXT, true));
+        info.addView(Ui.text(this, teacherMode ? "ПРЕПОДАВАТЕЛЬ" : "ГРУППА", 10, Ui.MUTED, true));
+        info.addView(Ui.text(this, selectedPerson(), 18, Ui.TEXT, true));
         groupRow.addView(info, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1));
         groupRow.addView(Ui.button(this, "Сменить", Ui.TEXT, new View.OnClickListener() {
             public void onClick(View v) {

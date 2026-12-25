@@ -1,4 +1,4 @@
-package com.defu3.raspisanie;
+package com.defu3.teachers;
 
 import android.content.ContentProvider;
 import android.content.ContentValues;
@@ -15,7 +15,7 @@ import java.io.FileNotFoundException;
 public class FileProvider extends ContentProvider {
     public static Uri uri(String name) {
         return new Uri.Builder().scheme("content")
-                .authority("com.defu3.raspisanie.files")
+                .authority("com.defu3.teachers.files")
                 .appendPath(name).build();
     }
 

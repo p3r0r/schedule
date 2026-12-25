@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
-    package="com.defu3.raspisanie">
+    package="com.defu3.teachers">
 
     <!-- сеть для скачивания расписания и проверки источников -->
     <uses-permission android:name="android.permission.INTERNET" />
@@ -48,7 +48,7 @@
         <!-- отдаю сохранённый PDF/DOCX внешнему просмотрщику по content:// -->
         <provider
             android:name=".FileProvider"
-            android:authorities="com.defu3.raspisanie.files"
+            android:authorities="com.defu3.teachers.files"
             android:exported="false"
             android:grantUriPermissions="true" />
     </application>
