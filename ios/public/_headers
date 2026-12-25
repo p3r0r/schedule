@@ -1,0 +1,7 @@
+/*
+  X-Content-Type-Options: nosniff
+  Referrer-Policy: no-referrer
+  X-Frame-Options: DENY
+  Content-Security-Policy: default-src 'self'; connect-src 'self' https://dtk-dz.ru https://cloud-api.yandex.net https://downloader.disk.yandex.ru https://mds.storage.yandex.net; worker-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'
+/sw.js
+  Cache-Control: no-cache
