@@ -198,7 +198,7 @@ public final class Sources {
         return object;
     }
 
-    private static String downloadUrl(String publicUrl, String path) throws IOException {
+    public static String downloadUrl(String publicUrl, String path) throws IOException {
         String url = API + "/download?public_key=" + encode(publicUrl) + "&path=" + encode(normalizePath(path));
         String body = Http.getText(url, 2 * 1024 * 1024);
         try {

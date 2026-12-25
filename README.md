@@ -6,7 +6,7 @@
   <p>
     <img src="https://img.shields.io/badge/Android-8.0%2B-FF8FB8?style=for-the-badge&logo=android&logoColor=111111" alt="Android 8.0+" />
     <img src="https://img.shields.io/badge/Java-100%25-7CFFB2?style=for-the-badge&logo=openjdk&logoColor=111111" alt="Java 100%" />
-    <img src="https://img.shields.io/badge/version-2.0-FF8FB8?style=for-the-badge" alt="Версия 2.0" />
+    <img src="https://img.shields.io/badge/version-2.0.1-FF8FB8?style=for-the-badge" alt="Версия 2.0.1" />
   </p>
 </div>
 
@@ -22,6 +22,8 @@
 - **Students'** — расписание студенческой группы: пары, преподаватели и кабинеты.
 
 Режимы переключаются **тапом по заголовку в шапке**: `Teachers'` ↔ `Students'`. Под заголовком есть подсказка, что именно это и делает. Выбранный преподаватель, группа, тема и акцент сохраняются.
+
+С версии **2.0.1** Android и iPhone получают общий список преподавателей и их пары из доступного архива ежедневных расписаний. Список обновляется автоматически.
 
 ## iPhone: установка через Safari
 
@@ -71,7 +73,7 @@
 
 ## Установка на Android
 
-1. Скачай APK на странице [Releases](https://github.com/p3r0r/schedule/releases/latest) (релиз `v2.0`, файл `Schedule-2.0.apk`).
+1. Скачай APK на странице [Releases](https://github.com/p3r0r/schedule/releases/latest).
 2. Разреши установку из неизвестных источников, если Android попросит.
 3. APK подписан отладочным ключом — Play Protect может предупредить. Выбери «Всё равно установить».
 

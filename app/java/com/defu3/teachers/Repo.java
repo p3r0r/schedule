@@ -3,23 +3,26 @@ package com.defu3.teachers;
 import com.defu3.teachers.core.Catalog;
 import com.defu3.teachers.core.DateParser;
 import com.defu3.teachers.core.GroupMatcher;
+import com.defu3.teachers.core.Http;
 import com.defu3.teachers.core.Model;
 import com.defu3.teachers.core.Processor;
+import com.defu3.teachers.core.Sources;
 import com.defu3.teachers.core.TeacherParser;
 
-import java.text.Collator;
+import org.json.JSONArray;
+import org.json.JSONObject;
+
 import java.time.LocalDate;
 import java.util.ArrayList;
-import java.util.Collections;
 import java.util.Iterator;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
-import java.util.Locale;
 import java.util.Map;
 
 // Данные приложения для преподавателей: каталог файлов, кэш байтов/разбора и расписание по ФИО.
 final class Repo {
+    private static final String TEACHER_DATA = "https://p3r0r.github.io/schedule/";
     private final Store store;
     private final Catalog catalog = new Catalog();
     private final LinkedHashMap<String, byte[]> bytesCache = new LinkedHashMap<String, byte[]>();
@@ -48,35 +51,45 @@ final class Repo {
         return catalog.refresh(force);
     }
 
-    // Список преподавателей: собираю из нескольких свежих документов, дополняю сохранёнными.
-    List<String> groups() {
-        LinkedHashSet<String> found = new LinkedHashSet<String>();
+    private JSONObject teacherIndex() {
         try {
-            List<Model.ScheduleFile> files = catalog.refresh(false);
-            int parsedCount = 0;
-            LinkedHashSet<LocalDate> usedDates = new LinkedHashSet<LocalDate>();
-            for (Model.ScheduleFile file : files) {
-                if (file.date == null || !usedDates.add(file.date)) continue;
-                if (parsedCount >= 3) break; // трёх свежих дней достаточно, чтобы собрать всех преподавателей
-                for (Model.ScheduleFile cand : catalog.candidates(file.date)) {
-                    try {
-                        Map<String, List<Model.TeacherLesson>> parsed = teachersOf(cand, bytesOf(cand));
-                        if (!parsed.isEmpty()) {
-                            found.addAll(parsed.keySet());
-                            parsedCount++;
-                            break;
-                        }
-                    } catch (Exception ignored) { }
-                }
+            JSONObject index = new JSONObject(Http.getText(TEACHER_DATA + "teachers.json", 256 * 1024));
+            if (index.getJSONArray("names").length() > 0) {
+                index.getJSONArray("dates");
+                store.setTeacherIndex(index.toString());
+                return index;
             }
         } catch (Exception ignored) { }
-        if (found.isEmpty()) return new ArrayList<String>(store.teachers());
-        LinkedHashSet<String> all = new LinkedHashSet<String>(found);
-        all.addAll(store.teachers());
-        List<String> sorted = new ArrayList<String>(all);
-        Collections.sort(sorted, Collator.getInstance(new Locale("ru", "RU")));
-        store.setTeachers(sorted);
-        return sorted;
+        try {
+            return new JSONObject(store.teacherIndex());
+        } catch (Exception ignored) {
+            return new JSONObject();
+        }
+    }
+
+    List<String> teachers() {
+        JSONArray names = teacherIndex().optJSONArray("names");
+        List<String> teachers = new ArrayList<>();
+        if (names != null) {
+            for (int i = 0; i < names.length(); i++) teachers.add(names.optString(i));
+        }
+        return teachers;
+    }
+
+    List<LocalDate> dates(boolean force, boolean teacherMode) throws Exception {
+        LinkedHashSet<LocalDate> dates = new LinkedHashSet<>();
+        if (teacherMode) {
+            JSONArray indexed = teacherIndex().optJSONArray("dates");
+            if (indexed != null) {
+                for (int i = 0; i < indexed.length(); i++) dates.add(LocalDate.parse(indexed.getString(i)));
+            }
+        }
+        try {
+            for (Model.ScheduleFile file : files(force)) dates.add(file.date);
+        } catch (Exception e) {
+            if (dates.isEmpty()) throw e;
+        }
+        return new ArrayList<>(dates);
     }
 
     // ---------- студенческий режим ----------
@@ -178,6 +191,9 @@ final class Repo {
 
     // Расписание преподавателя на дату. Если сеть подвела на скачивании — пробую ещё раз.
     Result schedule(LocalDate date, String teacher) {
+        String actual = TeacherParser.canonicalTeacher(teacher);
+        Result indexed = indexedSchedule(date, actual);
+        if (indexed != null) return indexed;
         Result first = load(date, teacher, false);
         for (int attempt = 0; attempt < 2 && !first.ok && first.file != null && first.bytes == null; attempt++) {
             if (attempt > 0) {
@@ -191,6 +207,35 @@ final class Repo {
             first = load(date, teacher, true);
         }
         return first;
+    }
+
+    private Result indexedSchedule(LocalDate date, String teacher) {
+        try {
+            JSONObject day = new JSONObject(Http.getText(TEACHER_DATA + "teacher-days/" + date + ".json", 512 * 1024));
+            JSONObject entry = day.optJSONObject(teacher);
+            if (entry == null) return null;
+            Result result = new Result();
+            JSONArray lessons = entry.getJSONArray("lessons");
+            for (int i = 0; i < lessons.length(); i++) {
+                JSONObject lesson = lessons.getJSONObject(i);
+                result.lessons.add(new Model.TeacherLesson(lesson.getInt("slot"), lesson.getString("subject"),
+                        lesson.getString("room"), lesson.getString("groups")));
+            }
+            JSONObject original = entry.getJSONObject("file");
+            Model.ScheduleFile file = new Model.ScheduleFile();
+            file.date = date;
+            file.url = original.optString("url");
+            file.originalName = original.getString("name");
+            file.format = "docx".equals(original.getString("kind"))
+                    ? Model.ScheduleFile.Format.DOCX : Model.ScheduleFile.Format.PDF;
+            file.sourceId = original.has("path") ? "disk-original:" + original.getString("path") : file.url;
+            result.file = file;
+            result.teacher = teacher;
+            result.ok = true;
+            return result;
+        } catch (Exception ignored) {
+            return null;
+        }
     }
 
     private Result load(LocalDate date, String teacher, boolean forceCatalog) {
@@ -225,15 +270,8 @@ final class Repo {
                     continue;
                 }
                 if (parsed.isEmpty()) continue;
-                String actual = teacher;
-                List<Model.TeacherLesson> lessons = parsed.get(teacher);
-                if (lessons == null) {
-                    String best = GroupMatcher.findBest(teacher, parsed.keySet(), 1);
-                    if (best != null) {
-                        lessons = parsed.get(best);
-                        actual = best;
-                    }
-                }
+                String actual = TeacherParser.canonicalTeacher(teacher);
+                List<Model.TeacherLesson> lessons = parsed.get(actual);
                 if (lessons != null) {
                     result.ok = true;
                     result.teacher = actual;
@@ -259,6 +297,9 @@ final class Repo {
 
     // Оригинальный документ (для кнопки «Открыть оригинал»).
     byte[] original(Model.ScheduleFile file) throws Exception {
+        if (file.sourceId != null && file.sourceId.startsWith("disk-original:")) {
+            file.url = Sources.downloadUrl(Sources.YANDEX_URL, file.sourceId.substring("disk-original:".length()));
+        }
         return bytesOf(file);
     }
 

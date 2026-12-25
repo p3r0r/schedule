@@ -237,11 +237,15 @@ public final class TeacherParser {
         return rooms.get(rooms.size() - 1);
     }
 
+    // Опечатки в опубликованных расписаниях.
+    public static final Map<String, String> ALIASES = Collections.singletonMap("Кнвзева Н.В.", "Князева Н.В.");
+
     private static String canonical(String surname, String first, String second) {
-        return surname + " " + first.toUpperCase(Locale.ROOT) + "." + second.toUpperCase(Locale.ROOT) + ".";
+        String name = surname + " " + first.toUpperCase(Locale.ROOT) + "." + second.toUpperCase(Locale.ROOT) + ".";
+        return ALIASES.getOrDefault(name, name);
     }
 
-    private static String canonicalTeacher(String raw) {
+    public static String canonicalTeacher(String raw) {
         String s = clean(raw);
         Matcher m = NAME.matcher(s);
         if (m.find()) return canonical(m.group(1), m.group(2), m.group(3));

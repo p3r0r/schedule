@@ -2,10 +2,12 @@ name: Deploy iPhone PWA
 
 on:
   pull_request:
-    paths: ['ios/**', '.github/workflows/ios-pages.yml']
+    paths: ['ios/**', 'app/java/com/defu3/teachers/core/**', '.github/workflows/ios-pages.yml']
   push:
     branches: [main]
-    paths: ['ios/**', '.github/workflows/ios-pages.yml']
+    paths: ['ios/**', 'app/java/com/defu3/teachers/core/**', '.github/workflows/ios-pages.yml']
+  schedule:
+    - cron: '17 */3 * * *'
   workflow_dispatch:
 
 permissions:
@@ -27,6 +29,19 @@ jobs:
       - run: npm ci --ignore-scripts
       - run: npm test
       - run: npm run build
+      - uses: actions/setup-java@v5
+        if: github.ref == 'refs/heads/main'
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Build shared teacher index from public schedules
+        if: github.ref == 'refs/heads/main'
+        run: |
+          mkdir -p "$RUNNER_TEMP/teacher-index"
+          curl --retry 3 -fsSL https://repo.maven.apache.org/maven2/org/apache/pdfbox/pdfbox-app/2.0.27/pdfbox-app-2.0.27.jar -o "$RUNNER_TEMP/teacher-index/pdfbox.jar"
+          curl --retry 3 -fsSL https://repo.maven.apache.org/maven2/org/json/json/20240303/json-20240303.jar -o "$RUNNER_TEMP/teacher-index/json.jar"
+          javac -encoding UTF-8 -cp "$RUNNER_TEMP/teacher-index/*" -d "$RUNNER_TEMP/teacher-index" ../app/java/com/defu3/teachers/core/*.java scripts/TeacherIndex.java
+          java -cp "$RUNNER_TEMP/teacher-index:$RUNNER_TEMP/teacher-index/*" TeacherIndex dist
       - uses: actions/upload-pages-artifact@v4
         if: github.ref == 'refs/heads/main'
         with:

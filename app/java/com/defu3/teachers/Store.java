@@ -46,12 +46,12 @@ public final class Store {
         prefs.edit().putString("teacher", teacher == null ? "" : teacher).apply();
     }
 
-    public List<String> teachers() {
-        return list("teachers");
+    String teacherIndex() {
+        return prefs.getString("teacher_index", "{}");
     }
 
-    public void setTeachers(List<String> teachers) {
-        put("teachers", teachers);
+    void setTeacherIndex(String index) {
+        prefs.edit().putString("teacher_index", index).apply();
     }
 
     public String studentGroup() {

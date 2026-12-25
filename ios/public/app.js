@@ -35,6 +35,7 @@ let catalog = stored('catalog', []);
 const cached = new Map(stored('documents-v1', []));
 const pending = new Map();
 const knownPeople = stored('people', { student: [], teacher: [] });
+let teacherIndex = stored('teacher-index', { names: [], dates: [], aliases: {} });
 const collator = new Intl.Collator('ru', { numeric: true });
 const dateFormat = options => new Intl.DateTimeFormat('ru-RU', { ...options, timeZone: 'UTC' });
 const longDate = dateFormat({ day: 'numeric', month: 'long' });
@@ -56,8 +57,19 @@ let pickerRun = 0;
 
 function orderedDays() {
   const today = moscowDay();
-  return [...catalog.filter(day => day.date >= today).reverse(), ...catalog.filter(day => day.date < today)];
+  const dates = new Set(catalog.map(day => day.date));
+  if (!isStudent()) for (const date of teacherIndex.dates) dates.add(date);
+  const sorted = [...dates].sort();
+  return [...sorted.filter(date => date >= today), ...sorted.filter(date => date < today).reverse()].map(date => ({ date }));
 }
+
+async function teacherJSON(path) {
+  const response = await fetch(path, { cache: 'no-cache', signal: AbortSignal.timeout(10000) });
+  if (!response.ok) throw new Error(`Teacher data: ${response.status}`);
+  return response.json();
+}
+
+const teacherKey = name => name.toLowerCase().replaceAll('ё', 'е').replace(/[\s.]/g, '');
 
 function showScreen(tab, focus = false) {
   const index = Math.max(0, tabs.findIndex(button => button.dataset.tab === tab));
@@ -169,18 +181,6 @@ function loadDay(day) {
   return request;
 }
 
-function matchingLessons(lessons) {
-  if (isStudent()) return lessons.filter(lesson => normalizeGroup(lesson.group) === normalizeGroup(person()));
-  const matches = new Map();
-  for (const lesson of lessons) {
-    if (!lesson.teacher || !matchesTeacher(lesson.teacher, person())) continue;
-    const key = JSON.stringify([lesson.slot, lesson.subject, lesson.teacher, lesson.room]);
-    if (!matches.has(key)) matches.set(key, { ...lesson, groups: new Set() });
-    matches.get(key).groups.add(lesson.group);
-  }
-  return [...matches.values()];
-}
-
 function lessonCard(lesson, date) {
   const time = lessonTime(date, lesson.slot);
   const row = element('li', '', 'lesson glass');
@@ -196,8 +196,9 @@ function lessonCard(lesson, date) {
     row.classList.add('window');
     content.append(element('p', `Окно · ${time}`));
   } else {
-    const description = [isStudent() && lesson.teacher, lesson.room && `каб. ${lesson.room}`, lesson.groups && `гр. ${[...lesson.groups].join(', ')}`].filter(Boolean).join(' · ');
-    content.append(element('small', time), element('strong', lesson.subject));
+    const description = [isStudent() && lesson.teacher, lesson.room && `каб. ${lesson.room}`, lesson.groups && `гр. ${lesson.groups}`].filter(Boolean).join(' · ');
+    if (time) content.append(element('small', time));
+    content.append(element('strong', lesson.subject));
     if (description) content.append(element('p', description));
   }
   row.append(badge, content);
@@ -205,7 +206,9 @@ function lessonCard(lesson, date) {
 }
 
 function renderDay(record) {
-  const lessons = matchingLessons(record.lessons).sort((a, b) => a.slot - b.slot);
+  const lessons = (isStudent()
+    ? record.lessons.filter(lesson => normalizeGroup(lesson.group) === normalizeGroup(person()))
+    : [...record.lessons]).sort((a, b) => a.slot - b.slot);
   const list = element('ol', '', 'lessons');
   for (const lesson of lessons) list.append(lessonCard(lesson, record.date));
   const count = lessons.filter(item => item.slot && item.subject).length;
@@ -217,7 +220,8 @@ function renderDay(record) {
     catch { $('status').textContent = 'Не удалось открыть оригинал. Проверьте подключение к интернету.'; }
     finally { original.disabled = false; }
   });
-  $('results').replaceChildren(list, element('p', total, 'lesson-count'), original);
+  $('results').replaceChildren(list, element('p', total, 'lesson-count'));
+  if (record.file?.url || record.file?.path) $('results').append(original);
 }
 
 async function showDay() {
@@ -225,6 +229,23 @@ async function showDay() {
   if (!person()) return;
   updateDates();
   const status = $('status');
+  if (!isStudent()) {
+    const date = selection;
+    const name = person();
+    $('results').replaceChildren();
+    status.textContent = 'Загружаю пары…';
+    try {
+      const day = await teacherJSON(`./teacher-days/${date}.json`);
+      if (run !== scheduleRun) return;
+      const record = Object.entries(day).find(([key]) => teacherKey(key) === teacherKey(name))?.[1];
+      renderDay({ date, lessons: [], ...record });
+      status.textContent = '';
+      if (screen === 'schedule') animateScreen();
+    } catch {
+      if (run === scheduleRun) status.textContent = 'Нет доступного расписания преподавателя на эту дату.';
+    }
+    return;
+  }
   const day = catalog.find(entry => entry.date === selection);
   const old = cached.get(selection);
   $('results').replaceChildren();
@@ -253,7 +274,7 @@ function selectDate(day, focusChip = false) {
 
 function renderPeople(loading = false) {
   const query = profile.value.trim();
-  const values = knownPeople[preferences.mode];
+  const values = isStudent() ? knownPeople.student : teacherIndex.names;
   const visible = values.filter(value => !query || (isStudent()
     ? normalizeGroup(value).includes(normalizeGroup(query))
     : matchesTeacher(value, query)));
@@ -264,22 +285,24 @@ function renderPeople(loading = false) {
 
 async function loadPeople() {
   const run = ++pickerRun;
-  const mode = preferences.mode;
+  if (!isStudent()) {
+    renderPeople(refreshing);
+    return;
+  }
   renderPeople(refreshing || !offline && navigator.onLine && catalog.length > 0);
   const candidates = orderedDays().slice(0, 3);
   if (offline || !navigator.onLine || !candidates.length) return;
   const records = await Promise.allSettled(candidates.map(loadDay));
-  const values = new Set(knownPeople[mode]);
+  const values = new Set(knownPeople.student);
   for (const record of records) {
     if (record.status !== 'fulfilled') continue;
     for (const lesson of record.value.lessons) {
-      const value = mode === 'student' ? lesson.group : lesson.teacher;
-      if (value) values.add(value);
+      if (lesson.group) values.add(lesson.group);
     }
   }
-  knownPeople[mode] = [...values].sort(collator.compare);
+  knownPeople.student = [...values].sort(collator.compare);
   save('people', knownPeople);
-  if (run === pickerRun && mode === preferences.mode && screen === 'picker') renderPeople();
+  if (run === pickerRun && isStudent() && screen === 'picker') renderPeople();
 }
 
 function selectPerson(value) {
@@ -297,12 +320,27 @@ async function refresh() {
   $('refresh').disabled = true;
   if (screen === 'picker') renderPeople(true);
   const previousDates = new Set(catalog.map(day => day.date));
+  const hadDates = orderedDays().length > 0;
+  const indexRequest = teacherJSON('./teachers.json').then(index => {
+    if (!index.names?.length || !Array.isArray(index.dates)) throw new Error('Empty teacher index');
+    teacherIndex = index;
+    save('teacher-index', index);
+    const previous = preferences.teacher;
+    const alias = Object.entries(index.aliases ?? {}).find(([key]) => teacherKey(key) === teacherKey(previous))?.[1];
+    const matches = previous ? index.names.filter(name => matchesTeacher(name, previous)) : [];
+    const name = alias ?? index.names.find(name => teacherKey(name) === teacherKey(previous))
+      ?? (matches.length === 1 ? matches[0] : previous);
+    if (name !== previous) {
+      preferences.teacher = name;
+      save('preferences', preferences);
+      updateSettings();
+    }
+  }).catch(() => {});
   try {
     if (!navigator.onLine) throw new Error('Offline');
     catalog = await fetchCatalog();
     save('catalog', catalog);
     offline = false;
-    if (!previousDates.size) selection = orderedDays()[0].date;
     const today = moscowDay();
     const added = catalog.some(day => day.date >= today && !previousDates.has(day.date));
     if (added && previousDates.size && preferences.notify && globalThis.Notification?.permission === 'granted') {
@@ -311,10 +349,11 @@ async function refresh() {
   } catch {
     offline = true;
   } finally {
+    await indexRequest;
     refreshing = false;
     $('refresh').disabled = false;
   }
-  selection ||= moscowDay();
+  if (!hadDates || !selection) selection = orderedDays()[0]?.date ?? moscowDay();
   if (screen === 'picker') void loadPeople();
   if (person()) void showDay();
 }
@@ -354,7 +393,14 @@ for (const change of document.querySelectorAll('[data-picker]')) change.addEvent
 profile.addEventListener('input', () => renderPeople(refreshing));
 $('profile-form').addEventListener('submit', event => {
   event.preventDefault();
-  if (profile.value.trim()) selectPerson(profile.value.trim());
+  const query = profile.value.trim();
+  if (!query) return;
+  if (isStudent()) selectPerson(query);
+  else {
+    const matches = teacherIndex.names.filter(name => matchesTeacher(name, query));
+    const name = matches.find(name => teacherKey(name) === teacherKey(query)) ?? (matches.length === 1 ? matches[0] : '');
+    if (name) selectPerson(name);
+  }
 });
 for (const shortcut of document.querySelectorAll('[data-day]')) shortcut.addEventListener('click', () => selectDate(moscowDay(Number(shortcut.dataset.day))));
 $('open-dates').addEventListener('click', () => {

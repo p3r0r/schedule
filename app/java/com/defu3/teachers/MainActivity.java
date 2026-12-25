@@ -657,7 +657,7 @@ public class MainActivity extends Activity {
         exec.execute(new Runnable() {
             public void run() {
                 try {
-                    final List<String> loaded = teacherMode ? repo.groups() : repo.studentGroups();
+                    final List<String> loaded = teacherMode ? repo.teachers() : repo.studentGroups();
                     post(new Runnable() {
                         public void run() {
                             groups = loaded;
@@ -1018,14 +1018,11 @@ public class MainActivity extends Activity {
     }
 
     private void loadDates(final boolean force) {
+        final boolean asTeacher = teacherMode;
         exec.execute(new Runnable() {
             public void run() {
                 try {
-                    final List<Model.ScheduleFile> files = repo.files(force);
-                    final List<LocalDate> list = new ArrayList<LocalDate>();
-                    for (Model.ScheduleFile file : files) {
-                        if (file.date != null && !list.contains(file.date)) list.add(file.date);
-                    }
+                    final List<LocalDate> list = repo.dates(force, asTeacher);
                     // Сортирую: сначала будущее (по возрастанию), потом прошлое (по убыванию).
                     final LocalDate today = DateParser.today();
                     java.util.Collections.sort(list, new java.util.Comparator<LocalDate>() {
@@ -1038,6 +1035,7 @@ public class MainActivity extends Activity {
                     });
                     post(new Runnable() {
                         public void run() {
+                            if (teacherMode != asTeacher) return;
                             dates = list;
                             datesLoaded = true;
                             if (list.isEmpty()) {
