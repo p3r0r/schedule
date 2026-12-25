@@ -1,0 +1,67 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Иконка в стиле приложения: тёмная стеклянная плитка-календарь с розовым акцентом. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- плитка: тёмное стекло с градиентом и тонкой светлой кромкой -->
+    <path
+        android:pathData="M42,24H66A18,18 0 0 1 84,42V66A18,18 0 0 1 66,84H42A18,18 0 0 1 24,66V42A18,18 0 0 1 42,24Z"
+        android:strokeColor="#66FFFFFF"
+        android:strokeWidth="1.3">
+        <aapt:attr name="android:fillColor">
+            <gradient
+                android:type="linear"
+                android:startX="54"
+                android:startY="24"
+                android:endX="54"
+                android:endY="84"
+                android:startColor="#FF2B2B36"
+                android:endColor="#FF101015" />
+        </aapt:attr>
+    </path>
+
+    <!-- кольца календаря -->
+    <path
+        android:fillColor="#FFFFC7DD"
+        android:pathData="M41.5,30.5H43.5A2,2 0 0 1 45.5,32.5V38.5A2,2 0 0 1 43.5,40.5H41.5A2,2 0 0 1 39.5,38.5V32.5A2,2 0 0 1 41.5,30.5Z" />
+    <path
+        android:fillColor="#FFFFC7DD"
+        android:pathData="M66.5,30.5H68.5A2,2 0 0 1 70.5,32.5V38.5A2,2 0 0 1 68.5,40.5H66.5A2,2 0 0 1 64.5,38.5V32.5A2,2 0 0 1 66.5,30.5Z" />
+
+    <!-- акцентная шапка -->
+    <path android:pathData="M37.5,36H70.5A4.5,4.5 0 0 1 75,40.5A4.5,4.5 0 0 1 70.5,45H37.5A4.5,4.5 0 0 1 33,40.5A4.5,4.5 0 0 1 37.5,36Z">
+        <aapt:attr name="android:fillColor">
+            <gradient
+                android:type="linear"
+                android:startX="54"
+                android:startY="36"
+                android:endX="54"
+                android:endY="45"
+                android:startColor="#FFFFB0CE"
+                android:endColor="#FFFF7FAD" />
+        </aapt:attr>
+    </path>
+
+    <!-- строки расписания -->
+    <path
+        android:fillColor="#38FFFFFF"
+        android:pathData="M37,52H71A4,4 0 0 1 75,56A4,4 0 0 1 71,60H37A4,4 0 0 1 33,56A4,4 0 0 1 37,52Z" />
+    <path
+        android:fillColor="#38FFFFFF"
+        android:pathData="M37,65H47A4,4 0 0 1 51,69A4,4 0 0 1 47,73H37A4,4 0 0 1 33,69A4,4 0 0 1 37,65Z" />
+    <path android:pathData="M61,65H71A4,4 0 0 1 75,69A4,4 0 0 1 71,73H61A4,4 0 0 1 57,69A4,4 0 0 1 61,65Z">
+        <aapt:attr name="android:fillColor">
+            <gradient
+                android:type="linear"
+                android:startX="66"
+                android:startY="65"
+                android:endX="66"
+                android:endY="73"
+                android:startColor="#FFFFB0CE"
+                android:endColor="#FFFF7FAD" />
+        </aapt:attr>
+    </path>
+</vector>

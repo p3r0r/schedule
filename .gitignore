@@ -1,0 +1,22 @@
+# Идея и локальные файлы
+.idea/
+*.iml
+out/
+build/
+.gradle/
+local.properties
+
+# Результаты сборки
+/dist/
+*.apk
+*.idsig
+*.class
+*.log
+
+# Ключи подписи никогда не коммитим
+*.keystore
+*.jks
+
+# Старые скриншоты в корне проекта
+/now*.png
+/screen_*.png

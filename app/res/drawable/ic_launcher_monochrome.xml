@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Монохромный слой для тематических иконок Android 13+: силуэт календаря без цветов. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <path
+        android:pathData="M42,24H66A18,18 0 0 1 84,42V66A18,18 0 0 1 66,84H42A18,18 0 0 1 24,66V42A18,18 0 0 1 42,24Z"
+        android:fillColor="#00000000"
+        android:strokeColor="#FFFFFFFF"
+        android:strokeWidth="2.6" />
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M41.5,30.5H43.5A2,2 0 0 1 45.5,32.5V38.5A2,2 0 0 1 43.5,40.5H41.5A2,2 0 0 1 39.5,38.5V32.5A2,2 0 0 1 41.5,30.5ZM66.5,30.5H68.5A2,2 0 0 1 70.5,32.5V38.5A2,2 0 0 1 68.5,40.5H66.5A2,2 0 0 1 64.5,38.5V32.5A2,2 0 0 1 66.5,30.5Z" />
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M37.5,36H70.5A4.5,4.5 0 0 1 75,40.5A4.5,4.5 0 0 1 70.5,45H37.5A4.5,4.5 0 0 1 33,40.5A4.5,4.5 0 0 1 37.5,36Z" />
+    <path
+        android:fillColor="#B3FFFFFF"
+        android:pathData="M37,52H71A4,4 0 0 1 75,56A4,4 0 0 1 71,60H37A4,4 0 0 1 33,56A4,4 0 0 1 37,52ZM37,65H47A4,4 0 0 1 51,69A4,4 0 0 1 47,73H37A4,4 0 0 1 33,69A4,4 0 0 1 37,65Z" />
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M61,65H71A4,4 0 0 1 75,69A4,4 0 0 1 71,73H61A4,4 0 0 1 57,69A4,4 0 0 1 61,65Z" />
+</vector>
