@@ -7,6 +7,27 @@ export function normalizeGroup(value) {
     .replace(/[\s_./-]/g, '');
 }
 
+export async function findScheduleDocument(files, group, read) {
+  let first;
+  let incomplete = false;
+  for (const [index, file] of files.entries()) {
+    try {
+      const lessons = await read(file);
+      if (lessons.some(lesson => lesson.subject)) {
+        const record = { file, lessons, fallback: index > 0 };
+        if (!group || lessons.some(lesson => lesson.subject && normalizeGroup(lesson.group) === group)) return record;
+        first ??= record;
+        continue;
+      }
+    } catch {
+      // Try the remaining documents before reporting a load failure.
+    }
+    incomplete = true;
+  }
+  if (first && !incomplete) return first;
+  throw new Error('No matching schedule could be verified');
+}
+
 const normalizeName = value => value.toLocaleLowerCase('ru').replace(/ё/g, 'е').replace(/[^а-я-]/g, '');
 
 export function matchesTeacher(name, query) {

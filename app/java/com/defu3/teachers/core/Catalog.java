@@ -4,12 +4,10 @@ import java.io.IOException;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.Comparator;
-import java.util.HashMap;
 import java.util.List;
-import java.util.Map;
 
-// Складываю оба источника в один список: на каждую дату оставляю один лучший файл
-// (PDF с сайта > PDF с яндекса > DOCX). Кэширую результат на пару минут, чтобы
+// Сохраняю основной и резервные файлы (PDF с сайта > PDF с яндекса > DOCX).
+// Кэширую результат на пару минут, чтобы
 // не дёргать сеть на каждый тап. Если источники упали — отдаю прошлый список.
 
 public final class Catalog {
@@ -61,7 +59,7 @@ public final class Catalog {
         return merged;
     }
 
-    // Файлы на конкретную дату (после merge это максимум один).
+    // Файлы на конкретную дату в порядке приоритета.
     public List<Model.ScheduleFile> candidates(LocalDate date) {
         List<Model.ScheduleFile> out = new ArrayList<Model.ScheduleFile>();
         if (cached == null || date == null) return out;
@@ -87,33 +85,24 @@ public final class Catalog {
         return out;
     }
 
-    // На одну дату оставляю один лучший документ.
     private static List<Model.ScheduleFile> merge(
             List<Model.ScheduleFile> siteFiles, List<Model.ScheduleFile> yandexFiles) {
-        Map<LocalDate, Model.ScheduleFile> selected = new HashMap<LocalDate, Model.ScheduleFile>();
-        addCandidates(selected, siteFiles);
-        addCandidates(selected, yandexFiles);
-
-        List<Model.ScheduleFile> result = new ArrayList<Model.ScheduleFile>(selected.values());
+        List<Model.ScheduleFile> result = new ArrayList<Model.ScheduleFile>();
+        addCandidates(result, siteFiles);
+        addCandidates(result, yandexFiles);
         result.sort(new Comparator<Model.ScheduleFile>() {
             public int compare(Model.ScheduleFile a, Model.ScheduleFile b) {
-                return b.date.compareTo(a.date);
+                int dateOrder = b.date.compareTo(a.date);
+                return dateOrder != 0 ? dateOrder : Integer.compare(priority(a), priority(b));
             }
         });
         return result;
     }
 
-    private static void addCandidates(Map<LocalDate, Model.ScheduleFile> selected,
-                                      List<Model.ScheduleFile> candidates) {
-        if (candidates == null) return;
-        for (Model.ScheduleFile candidate : candidates) {
-            if (candidate == null || candidate.date == null || candidate.url == null || candidate.url.isEmpty()) {
-                continue;
-            }
-            Model.ScheduleFile existing = selected.get(candidate.date);
-            if (existing == null || priority(candidate) < priority(existing)) {
-                selected.put(candidate.date, candidate);
-            }
+    private static void addCandidates(List<Model.ScheduleFile> result, List<Model.ScheduleFile> files) {
+        if (files == null) return;
+        for (Model.ScheduleFile file : files) {
+            if (file != null && file.date != null && file.url != null && !file.url.isEmpty()) result.add(file);
         }
     }
 

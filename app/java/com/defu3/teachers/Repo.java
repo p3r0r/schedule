@@ -247,7 +247,7 @@ final class Repo {
                 result.message = "На " + DateParser.format(date) + " расписания пока нет.";
                 return result;
             }
-            boolean parsedAny = false;
+            int parsedCount = 0;
             boolean downloadedAny = false;
             String lastError = "";
             for (Model.ScheduleFile file : candidates) {
@@ -264,7 +264,7 @@ final class Repo {
                 Map<String, List<Model.TeacherLesson>> parsed;
                 try {
                     parsed = teachersOf(file, bytes);
-                    if (!parsed.isEmpty()) parsedAny = true;
+                    if (!parsed.isEmpty()) parsedCount++;
                 } catch (Exception e) {
                     lastError = msg(e);
                     continue;
@@ -281,7 +281,9 @@ final class Repo {
                     return result;
                 }
             }
-            if (parsedAny) {
+            if (parsedCount == candidates.size()) {
+                result.ok = true;
+                result.teacher = TeacherParser.canonicalTeacher(teacher);
                 result.message = "У преподавателя " + teacher + " на " + DateParser.format(date) + " пар нет.";
             } else if (downloadedAny) {
                 result.message = "Файл скачан, но распознать расписание не удалось."

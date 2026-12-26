@@ -41,9 +41,6 @@ public final class UpdateChecker {
             for (String iso : current) {
                 if (!seen.contains(iso)) fresh.add(LocalDate.parse(iso));
             }
-            Set<String> merged = new LinkedHashSet<String>(seen);
-            merged.addAll(current);
-            store.setSeen(merged);
             if (fresh.isEmpty()) return "Новых дат нет.";
 
             Collections.sort(fresh);
@@ -57,7 +54,10 @@ public final class UpdateChecker {
                     body = "Появилось расписание на " + date + ". Открой приложение и выбери преподавателя.";
                 } else {
                     Repo.Result result = repo.schedule(newest, teacher);
-                    if (result.ok && !result.lessons.isEmpty()) {
+                    if (!result.ok) {
+                        return "Не удалось проверить пары на " + date + ". " + result.message;
+                    }
+                    if (!result.lessons.isEmpty()) {
                         body = "Преподаватель " + result.teacher + ":\n" + plainTeachers(result.lessons);
                     } else {
                         body = "У преподавателя " + teacher + " на " + date + " пар нет.";
@@ -79,6 +79,8 @@ public final class UpdateChecker {
 
             if (post && store.notifyEnabled()) {
                 Notifier.post(context, "Новое расписание на " + date, body, newest);
+                seen.addAll(current);
+                store.setSeen(seen);
             }
             return "Новое расписание на " + date + ".";
         } catch (Exception e) {

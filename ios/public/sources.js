@@ -2,6 +2,7 @@ export const disk = 'https://disk.yandex.ru/d/dixfX_wF6wcCmg';
 export const college = 'https://dtk-dz.ru/raspisanie-zanyatij-2/';
 const api = 'https://cloud-api.yandex.net/v1/disk/public/resources';
 const schoolClock = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Europe/Moscow', dateStyle: 'short' });
+const months = 'января февраля марта апреля мая июня июля августа сентября октября ноября декабря'.split(' ');
 
 export function moscowDay(offset = 0, now = new Date()) {
   const date = new Date(`${schoolClock.format(now)}T00:00:00Z`);
@@ -10,10 +11,13 @@ export function moscowDay(offset = 0, now = new Date()) {
 }
 
 export function dateFromName(name) {
-  const match = name.match(/(?:^|[^\d])(\d{1,2})[.\-_\s]+(\d{2})[.\-_\s]*(20\d{2}|\d{2})(?!\d)/);
+  const match = name.match(/(?:^|[^\d])(\d{1,2})[.\-_\s]+(\d{1,2})[.\-_\s]+(20\d{2}|\d{2})(?!\d)/)
+    ?? name.match(/(?:^|[^\d])(\d{1,2})[.\-_\s]+(\d{2})(20\d{2}|\d{2})(?!\d)/)
+    ?? name.match(/(?:^|[^\d])(\d{1,2})\s+([а-яё]+)\s+(20\d{2}|\d{2})(?!\d)/iu);
   if (!match) return null;
   const [, day, month, year] = match;
-  const key = `${year.length === 2 ? `20${year}` : year}-${month}-${day.padStart(2, '0')}`;
+  const monthNumber = Number(month) || months.indexOf(month.toLowerCase()) + 1;
+  const key = `${year.length === 2 ? `20${year}` : year}-${String(monthNumber).padStart(2, '0')}-${day.padStart(2, '0')}`;
   const date = new Date(`${key}T00:00:00Z`);
   return Number.isNaN(+date) || date.toISOString().slice(0, 10) !== key ? null : key;
 }

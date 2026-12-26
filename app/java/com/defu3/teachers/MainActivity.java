@@ -95,6 +95,7 @@ public class MainActivity extends Activity {
     private List<String> groups = new ArrayList<String>();
     private List<LocalDate> dates = new ArrayList<LocalDate>();
     private LocalDate selected;
+    private int scheduleRequest;
     private Repo.Result result;  // последний результат расписания (null = грузим)
     private boolean datesLoaded; // даты уже загрузили (успешно или с ошибкой)
     private boolean notifyAsked;
@@ -1088,6 +1089,7 @@ public class MainActivity extends Activity {
     }
 
     private void loadSchedule(final LocalDate date) {
+        final int request = ++scheduleRequest;
         if (date == null || selectedPerson().isEmpty()) return;
         final String person = selectedPerson();
         final boolean asTeacher = teacherMode;
@@ -1096,6 +1098,8 @@ public class MainActivity extends Activity {
                 final Repo.Result r = asTeacher ? repo.schedule(date, person) : repo.studentSchedule(date, person);
                 post(new Runnable() {
                     public void run() {
+                        if (request != scheduleRequest || !date.equals(selected)
+                                || teacherMode != asTeacher || !person.equals(selectedPerson())) return;
                         result = r;
                         showScreen();
                     }

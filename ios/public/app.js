@@ -1,5 +1,5 @@
 import { documentURL, fetchCatalog, fetchDocument, moscowDay } from './sources.js';
-import { bells, lessonTime, matchesTeacher, normalizeGroup } from './schedule.js';
+import { bells, findScheduleDocument, lessonTime, matchesTeacher, normalizeGroup } from './schedule.js';
 import { enter, installDateSheet, installDock, installPressFeedback } from './motion.js';
 
 const $ = id => document.getElementById(id);
@@ -155,27 +155,33 @@ function rememberDocument(day, record) {
   save('documents-v1', [...cached]);
 }
 
-function loadDay(day) {
-  const signature = JSON.stringify([2, day.files]);
-  const old = cached.get(day.date);
+function cachedDay(date, group) {
+  const record = cached.get(date);
+  if (!group) return record;
+  return cached.get(`${date}:${group}`) ??
+    (record?.lessons.some(lesson => lesson.subject && normalizeGroup(lesson.group) === group) ? record : undefined);
+}
+
+function loadDay(day, group = '') {
+  const key = group ? `${day.date}:${group}` : day.date;
+  const signature = JSON.stringify([3, group, day.files]);
+  const old = cachedDay(day.date, group);
   if (old && (offline || old.signature === signature && !old.fallback)) return Promise.resolve(old);
   if (pending.has(signature)) return pending.get(signature);
   const request = (async () => {
     const { readDocx, readPdf } = await import('./documents.js');
-    for (const [index, file] of day.files.entries()) {
-      try {
+    try {
+      const document = await findScheduleDocument(day.files, group, async file => {
         const bytes = await fetchDocument(file);
-        const lessons = await (file.kind === 'pdf' ? readPdf(bytes) : readDocx(bytes));
-        if (!lessons.some(lesson => lesson.subject)) continue;
-        const record = { date: day.date, signature, file, lessons, fallback: index > 0 };
-        rememberDocument(day.date, record);
-        return record;
-      } catch {
-        // A dated DOCX can still be usable if that day's PDF is unavailable.
-      }
+        return file.kind === 'pdf' ? readPdf(bytes) : readDocx(bytes);
+      });
+      const record = { date: day.date, signature, ...document };
+      rememberDocument(key, record);
+      return record;
+    } catch (error) {
+      if (old) return { ...old, stale: true };
+      throw error;
     }
-    if (old) return { ...old, stale: true };
-    throw new Error('No readable document');
   })().finally(() => pending.delete(signature));
   pending.set(signature, request);
   return request;
@@ -247,14 +253,15 @@ async function showDay() {
     return;
   }
   const day = catalog.find(entry => entry.date === selection);
-  const old = cached.get(selection);
+  const group = normalizeGroup(person());
+  const old = cachedDay(selection, group);
   $('results').replaceChildren();
   if (old) renderDay(old);
   status.textContent = old ? '' : day ? 'Загружаю пары…' : 'На выбранную дату расписание ещё не опубликовано.';
   if (screen === 'schedule') animateScreen();
   if (!day) return;
   try {
-    const record = await loadDay(day);
+    const record = await loadDay(day, group);
     if (run !== scheduleRun) return;
     if (record !== old) {
       renderDay(record);
@@ -292,7 +299,7 @@ async function loadPeople() {
   renderPeople(refreshing || !offline && navigator.onLine && catalog.length > 0);
   const candidates = orderedDays().slice(0, 3);
   if (offline || !navigator.onLine || !candidates.length) return;
-  const records = await Promise.allSettled(candidates.map(loadDay));
+  const records = await Promise.allSettled(candidates.map(day => loadDay(day)));
   const values = new Set(knownPeople.student);
   for (const record of records) {
     if (record.status !== 'fulfilled') continue;

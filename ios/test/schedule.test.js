@@ -1,7 +1,29 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { dateFromName, mergeCatalog, moscowDay } from '../public/sources.js';
-import { docxRows, pdfRows, matchesTeacher, lessonTime } from '../public/schedule.js';
+import { docxRows, pdfRows, matchesTeacher, lessonTime, findScheduleDocument } from '../public/schedule.js';
+
+test('catalog accepts single-digit and Russian month dates', () => {
+  assert.equal(dateFromName('7.9.2026.pdf'), '2026-09-07');
+  assert.equal(dateFromName('7 сентября 2026.pdf'), '2026-09-07');
+  assert.equal(dateFromName('31 сентября 2026.pdf'), null);
+});
+
+test('group schedule tries the backup when the first document covers another group', async () => {
+  const files = ['first.pdf', 'backup.docx'];
+  const read = async file => [{ group: file === files[0] ? '10' : '11', subject: 'Математика' }];
+  const record = await findScheduleDocument(files, '11', read);
+  assert.equal(record.file, 'backup.docx');
+  assert.equal(record.lessons[0].group, '11');
+  assert.equal((await findScheduleDocument(files, '12', read)).file, 'first.pdf');
+});
+
+test('an unreadable backup cannot confirm that a group has no classes', async () => {
+  await assert.rejects(findScheduleDocument(['first.pdf', 'backup.docx'], '11', async file => {
+    if (file === 'backup.docx') throw new Error('offline');
+    return [{ group: '10', subject: 'Математика' }];
+  }));
+});
 
 test('catalog accepts the actual filename variants and rejects invalid dates', () => {
   assert.equal(dateFromName('Расписание 03.112026.pdf'), '2026-11-03');
