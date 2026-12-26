@@ -166,7 +166,7 @@ final class Repo {
                     continue;
                 }
                 Model.Day day = parsed.get(group);
-                if (day == null) day = parsed.get(GroupMatcher.findBest(group, parsed.keySet(), 1));
+                if (day == null) day = parsed.get(GroupMatcher.findBest(group, parsed.keySet(), 0));
                 if (day != null) {
                     result.ok = true;
                     result.day = day;

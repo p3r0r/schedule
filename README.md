@@ -6,7 +6,7 @@
   <p>
     <img src="https://img.shields.io/badge/Android-8.0%2B-FF8FB8?style=for-the-badge&logo=android&logoColor=111111" alt="Android 8.0+" />
     <img src="https://img.shields.io/badge/Java-100%25-7CFFB2?style=for-the-badge&logo=openjdk&logoColor=111111" alt="Java 100%" />
-    <img src="https://img.shields.io/badge/version-2.0.2-FF8FB8?style=for-the-badge" alt="Версия 2.0.2" />
+    <img src="https://img.shields.io/badge/version-2.0.3-FF8FB8?style=for-the-badge" alt="Версия 2.0.3" />
   </p>
 </div>
 

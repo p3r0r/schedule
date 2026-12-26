@@ -33,8 +33,8 @@ export function mergeCatalog(files) {
   return [...days.values()].sort((a, b) => b.date.localeCompare(a.date));
 }
 
-async function request(url) {
-  const response = await fetch(url, { signal: AbortSignal.timeout(15000), credentials: 'omit', referrerPolicy: 'no-referrer' });
+async function request(url, cache = 'default') {
+  const response = await fetch(url, { cache, signal: AbortSignal.timeout(15000), credentials: 'omit', referrerPolicy: 'no-referrer' });
   if (!response.ok) throw new Error(`HTTP ${response.status}`);
   return response;
 }
@@ -105,7 +105,7 @@ export async function documentURL(file) {
 }
 
 export async function fetchDocument(file) {
-  const response = await request(await documentURL(file));
+  const response = await request(await documentURL(file), 'no-store');
   const reader = response.body.getReader();
   const chunks = [];
   let size = 0;

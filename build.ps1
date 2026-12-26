@@ -70,7 +70,7 @@ Write-Host '2/7 linking APK...'
     -R "$build\res.zip" `
     --java "$build\gen" `
     --min-sdk-version 26 --target-sdk-version 34 `
-    --version-code 4 --version-name '2.0.2' --auto-add-overlay
+    --version-code 5 --version-name '2.0.3' --auto-add-overlay
 if ($LASTEXITCODE -ne 0) { throw 'aapt2 link failed' }
 
 Write-Host '3/7 compiling Java...'

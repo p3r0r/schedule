@@ -162,12 +162,13 @@ function cachedDay(date, group) {
     (record?.lessons.some(lesson => lesson.subject && normalizeGroup(lesson.group) === group) ? record : undefined);
 }
 
-function loadDay(day, group = '') {
+function loadDay(day, group = '', refreshDocument = false) {
   const key = group ? `${day.date}:${group}` : day.date;
   const signature = JSON.stringify([3, group, day.files]);
   const old = cachedDay(day.date, group);
-  if (old && (offline || old.signature === signature && !old.fallback)) return Promise.resolve(old);
-  if (pending.has(signature)) return pending.get(signature);
+  if (old && (offline || !refreshDocument && old.signature === signature && !old.fallback)) return Promise.resolve(old);
+  const inFlight = pending.get(signature);
+  if (inFlight) return refreshDocument ? inFlight.catch(() => {}).then(() => loadDay(day, group, true)) : inFlight;
   const request = (async () => {
     const { readDocx, readPdf } = await import('./documents.js');
     try {
@@ -230,7 +231,7 @@ function renderDay(record) {
   if (record.file?.url || record.file?.path) $('results').append(original);
 }
 
-async function showDay() {
+async function showDay(refreshDocument = false) {
   const run = ++scheduleRun;
   if (!person()) return;
   updateDates();
@@ -261,7 +262,7 @@ async function showDay() {
   if (screen === 'schedule') animateScreen();
   if (!day) return;
   try {
-    const record = await loadDay(day, group);
+    const record = await loadDay(day, group, refreshDocument);
     if (run !== scheduleRun) return;
     if (record !== old) {
       renderDay(record);
@@ -362,7 +363,7 @@ async function refresh() {
   }
   if (!hadDates || !selection) selection = orderedDays()[0]?.date ?? moscowDay();
   if (screen === 'picker') void loadPeople();
-  if (person()) void showDay();
+  if (person()) void showDay(!offline);
 }
 
 async function enableNotifications() {
